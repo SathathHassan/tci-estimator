@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCI Oven Power & Blower Estimator</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f1f5f9; /* Slate 100 */
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f59e0b;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased pb-24 lg:pb-0">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3 sm:py-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <!-- Brand Logo Box (Flame TCI.png with Emoji Fallback) -->
+                <div class="p-1 bg-slate-800/80 rounded-lg border border-slate-700 w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center overflow-hidden">
+                    <img id="logo-img" src="Flame TCI.png" alt="TCI Logo" class="max-w-full max-h-full object-contain" onerror="this.onerror=null; this.parentNode.innerHTML='🔥';">
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+                        TCI Industrial Oven <span class="text-amber-500 font-semibold">Estimator</span>
+                    </h1>
+                    <p class="text-[10px] sm:text-xs text-slate-400">Thermodynamic & Air Circulation Modeler from Historical Quote Data</p>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row items-end sm:items-center gap-2">
+                <div id="cloud-sync-status" class="flex items-center gap-2 text-[10px] sm:text-xs bg-slate-800 border border-slate-700 rounded-full px-3 py-1 text-slate-300">
+                    <span class="w-2 h-2 rounded-full bg-slate-500" id="sync-dot"></span>
+                    <span id="sync-text">Database Loading...</span>
+                </div>
+                <div id="user-badge" class="hidden text-[9px] bg-slate-950/80 border border-slate-800 rounded px-2 py-0.5 text-slate-500 font-mono"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Body Container -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6 sm:py-8 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+        
+        <!-- Tab Navigation - Full Width on Mobile -->
+        <div class="flex border-b border-slate-800 w-full" id="tab-nav">
+            <button onclick="switchTab('calculator')" id="tab-btn-calculator" class="flex-1 sm:flex-initial text-center px-4 sm:px-6 py-3 font-medium text-xs sm:text-sm rounded-t-lg transition-colors border-b-2 border-amber-500 bg-slate-800/50 text-white">
+                📊 Estimator Calculator
+            </button>
+            <button onclick="switchTab('database')" id="tab-btn-database" class="flex-1 sm:flex-initial text-center px-4 sm:px-6 py-3 font-medium text-xs sm:text-sm rounded-t-lg transition-colors border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+                📁 Quote Database & Calibration
+            </button>
+            <button onclick="switchTab('heater-guide')" id="tab-btn-heater-guide" class="flex-1 sm:flex-initial text-center px-4 sm:px-6 py-3 font-medium text-xs sm:text-sm rounded-t-lg transition-colors border-b-2 border-transparent text-slate-400 hover:text-slate-200">
+                🔥 Heating Element Guide
+            </button>
+        </div>
+
+        <!-- CALCULATOR TAB CONTENT -->
+        <section id="tab-content-calculator" class="space-y-6 sm:space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+                
+                <!-- Input Panel -->
+                <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5 sm:space-y-6">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3 sm:pb-4">
+                        <h2 class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+                            🔧 Configuration Parameters
+                        </h2>
+                        <button onclick="resetCalculator()" class="text-xs text-slate-400 hover:text-amber-400 transition-colors flex items-center gap-1 py-1 px-2 rounded hover:bg-slate-800">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17"></path></svg>
+                            Reset
+                        </button>
+                    </div>
+
+                    <!-- Dimensions Box -->
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-[10px] sm:text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Dimension Input Unit</label>
+                            <div class="grid grid-cols-3 gap-2 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                                <button type="button" onclick="setUnit('mm')" id="unit-mm" class="py-2 text-xs font-medium rounded-md transition-all bg-amber-500 text-slate-950">mm</button>
+                                <button type="button" onclick="setUnit('in')" id="unit-in" class="py-2 text-xs font-medium rounded-md transition-all text-slate-400 hover:text-slate-200">inch</button>
+                                <button type="button" onclick="setUnit('ft')" id="unit-ft" class="py-2 text-xs font-medium rounded-md transition-all text-slate-400 hover:text-slate-200">feet (ft)</button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Width</label>
+                                <div class="relative">
+                                    <input type="number" id="width" value="1000" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-2 top-2.5 text-[10px] text-slate-500 active-unit-label">mm</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Depth</label>
+                                <div class="relative">
+                                    <input type="number" id="depth" value="1000" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-2 top-2.5 text-[10px] text-slate-500 active-unit-label">mm</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-slate-400 mb-1">Height</label>
+                                <div class="relative">
+                                    <input type="number" id="height" value="1000" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-2 top-2.5 text-[10px] text-slate-500 active-unit-label">mm</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-800/60 my-1"></div>
+
+                    <!-- Load & Thermodynamic Configuration -->
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                            <div>
+                                <label for="temp_target" class="block text-[10px] sm:text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Max Temp</label>
+                                <div class="relative">
+                                    <input type="number" id="temp_target" value="250" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-3 top-2.5 text-slate-500 text-sm">°C</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="heat_time" class="block text-[10px] sm:text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Time Limit</label>
+                                <div class="relative">
+                                    <input type="number" id="heat_time" value="1.0" step="0.1" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-3 top-2.5 text-slate-500 text-sm">Hr</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="load_mass" class="block text-[10px] sm:text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">Charge Loading Weight</label>
+                            <div class="relative">
+                                <input type="number" id="load_mass" value="500" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                <span class="absolute right-3 top-2.5 text-slate-500 text-sm">kg</span>
+                            </div>
+                        </div>
+
+                        <!-- Load Preset Material Selection -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                            <div>
+                                <label for="material_preset" class="block text-[10px] sm:text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">Preset Load</label>
+                                <select id="material_preset" onchange="applyMaterialPreset()" class="w-full bg-slate-950 border border-slate-800 rounded-lg h-11 px-3 text-white text-xs sm:text-sm focus:outline-none focus:border-amber-500">
+                                    <option value="steel" selected>Mild Steel (0.49 kJ/kg·°C)</option>
+                                    <option value="stainless">Stainless Steel (0.50 kJ/kg·°C)</option>
+                                    <option value="aluminum">Aluminum (0.90 kJ/kg·°C)</option>
+                                    <option value="copper">Copper / Brass (0.39 kJ/kg·°C)</option>
+                                    <option value="water">Water Process (4.18 kJ/kg·°C)</option>
+                                    <option value="custom">Custom Cp Capacity</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="specific_heat" class="block text-[10px] sm:text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1">Cp Factor</label>
+                                <div class="relative">
+                                    <input type="number" id="specific_heat" value="0.49" step="0.01" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-3 top-2.5 text-slate-500 text-xs">kJ/kg·K</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-800/60 my-1"></div>
+
+                    <!-- Advanced System Offsets -->
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-2 gap-3 sm:gap-4">
+                            <div>
+                                <label for="temp_ambient" class="block text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Ambient Air</label>
+                                <div class="relative">
+                                    <input type="number" id="temp_ambient" value="30" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-3 top-2 text-slate-500 text-sm">°C</span>
+                                </div>
+                            </div>
+                            <div>
+                                <label for="safety_factor" class="block text-[10px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Safety Margin</label>
+                                <div class="relative">
+                                    <input type="number" id="safety_factor" value="35" oninput="calculate()" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2 px-3 text-white text-sm focus:outline-none focus:border-amber-500">
+                                    <span class="absolute right-3 top-2 text-slate-500 text-sm">%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Output Panel -->
+                <div id="results-panel" class="lg:col-span-7 flex flex-col gap-6">
+                    
+                    <!-- Quick Summary Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                        <!-- Total Power Required -->
+                        <div class="bg-gradient-to-br from-amber-500/10 to-transparent border border-amber-500/30 rounded-2xl p-5 sm:p-6 relative overflow-hidden shadow-xl">
+                            <div class="absolute -right-4 -bottom-4 text-amber-500/5 pointer-events-none">
+                                <svg class="w-24 h-24 sm:w-32 sm:h-32" fill="currentColor" viewBox="0 0 20 20"><path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464a1 1 0 10-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM5 10a1 1 0 11-2 0 1 1 0 012 0zM8 11a1 1 0 100-2H7a1 1 0 100 2h1zM12.95 14.95a1 1 0 10-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM10 15a1 1 0 100-2M14 11h1a1 1 0 100-2h-1a1 1 0 100 2z"></path></svg>
+                            </div>
+                            <span class="text-[10px] sm:text-xs font-semibold text-amber-400 uppercase tracking-widest block mb-1">Total Recommended Power</span>
+                            <div class="flex items-baseline gap-2">
+                                <span id="out-total-power" class="text-4xl sm:text-5xl font-black text-white tracking-tight">64.2</span>
+                                <span class="text-lg sm:text-xl font-bold text-amber-500">kW</span>
+                            </div>
+                            <p class="text-[10px] sm:text-xs text-slate-400 mt-2">Combined empty oven wall heating loss & load charge thermodynamics.</p>
+                        </div>
+
+                        <!-- Blower Recommended -->
+                        <div class="bg-gradient-to-br from-sky-500/10 to-transparent border border-sky-500/30 rounded-2xl p-5 sm:p-6 relative overflow-hidden shadow-xl">
+                            <div class="absolute -right-4 -bottom-4 text-sky-500/5 pointer-events-none">
+                                <svg class="w-24 h-24 sm:w-32 sm:h-32" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2A10 10 0 1022 12A10 10 0 0012 2M12 20a8 8 0 118-8a8 8 0 01-8 8m1-13h-2v4H7v2h4v4h2v-4h4v-2h-4z"/></svg>
+                            </div>
+                            <span class="text-[10px] sm:text-xs font-semibold text-sky-400 uppercase tracking-widest block mb-1">Air Circulation Requirement</span>
+                            <div class="flex items-baseline gap-2">
+                                <span id="out-blower-hp" class="text-4xl sm:text-5xl font-black text-white tracking-tight">2.0</span>
+                                <span class="text-lg sm:text-xl font-bold text-sky-500">HP</span>
+                            </div>
+                            <div id="out-blower-desc" class="text-[10px] sm:text-xs text-slate-300 font-medium mt-2">Recommended Setup: 1 No. x 2 HP Blower</div>
+                        </div>
+                    </div>
+
+                    <!-- DYNAMIC HEATER SELECTION RECOMMENDATION CARD -->
+                    <div class="bg-gradient-to-br from-red-500/15 via-slate-900 to-slate-900 border border-red-500/30 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+                        <div class="absolute right-4 top-4 text-red-500/10 pointer-events-none">
+                            <svg class="w-16 h-16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        </div>
+                        <h4 class="text-xs font-bold text-red-400 uppercase tracking-widest block mb-1.5">🔥 Live Heating Element Recommendation</h4>
+                        <div id="heater-recommendation-title" class="text-base font-bold text-white mb-2">Calculating...</div>
+                        <p id="heater-recommendation-body" class="text-xs text-slate-300 leading-relaxed">Please input a temperature value to generate sheathing & alloy material justifications.</p>
+                        <div class="mt-3 flex gap-2">
+                            <span id="heater-tag-type" class="text-[9px] font-bold font-mono px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300"></span>
+                            <span id="heater-tag-alloy" class="text-[9px] font-bold font-mono px-2 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300"></span>
+                        </div>
+                    </div>
+
+                    <!-- Calculated Metrics Breakdown -->
+                    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+                        <h3 class="text-xs sm:text-sm font-semibold text-white uppercase tracking-wider border-b border-slate-800 pb-2">
+                            🧮 Technical Dimension & Energy Analysis
+                        </h3>
+                        
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+                            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                                <span class="text-[10px] text-slate-400 uppercase font-medium">Volumetric Size</span>
+                                <div id="out-volume" class="text-base sm:text-lg font-bold text-white mt-0.5">3.54 m³</div>
+                                <span class="text-[10px] text-slate-500" id="out-volume-ft3">125.0 ft³</span>
+                            </div>
+                            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                                <span class="text-[10px] text-slate-400 uppercase font-medium">Wall Surface Area</span>
+                                <div id="out-sa" class="text-base sm:text-lg font-bold text-white mt-0.5">13.94 m²</div>
+                                <span class="text-[10px] text-slate-500" id="out-sa-ft2">150.0 ft²</span>
+                            </div>
+                            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                                <span class="text-[10px] text-slate-400 uppercase font-medium">Heat Delta (ΔT)</span>
+                                <div id="out-temp-delta" class="text-base sm:text-lg font-bold text-white mt-0.5">370 °C</div>
+                                <span class="text-[10px] text-slate-500">From ambient (30°C)</span>
+                            </div>
+                            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800">
+                                <span class="text-[10px] text-slate-400 uppercase font-medium">Total Charge Energy</span>
+                                <div id="out-charge-energy" class="text-base sm:text-lg font-bold text-white mt-0.5">45.3 MJ</div>
+                                <span class="text-[10px] text-slate-500" id="out-charge-kwh">12.59 kWh</span>
+                            </div>
+                        </div>
+
+                        <!-- Heating Component Split -->
+                        <div class="space-y-3 pt-2">
+                            <span class="text-[11px] sm:text-xs text-slate-400 font-semibold block uppercase tracking-wider">Estimated Power Distribution</span>
+                            <div class="space-y-3">
+                                <!-- Base Structural Losses -->
+                                <div>
+                                    <div class="flex flex-col sm:flex-row justify-between text-xs mb-1.5 gap-0.5">
+                                        <span class="text-slate-300 text-[11px] sm:text-xs">Base Wall Heat Loss & Structural Frame Heat-Up</span>
+                                        <span id="out-power-base-pct" class="font-semibold text-white text-[11px] sm:text-xs">41.3 kW (86.8%)</span>
+                                    </div>
+                                    <div class="w-full bg-slate-950 rounded-full h-2">
+                                        <div id="bar-power-base" class="bg-amber-500 h-2 rounded-full transition-all duration-300" style="width: 86.8%"></div>
+                                    </div>
+                                </div>
+                                <!-- Load Heating -->
+                                <div>
+                                    <div class="flex flex-col sm:flex-row justify-between text-xs mb-1.5 gap-0.5">
+                                        <span class="text-slate-300 text-[11px] sm:text-xs">Workpiece Load Heating Energy</span>
+                                        <span id="out-power-load-pct" class="font-semibold text-white text-[11px] sm:text-xs">6.3 kW (13.2%)</span>
+                                    </div>
+                                    <div class="w-full bg-slate-950 rounded-full h-2">
+                                        <div id="bar-power-load" class="bg-emerald-500 h-2 rounded-full transition-all duration-300" style="width: 13.2%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Model Status Parameters Box -->
+                    <div class="bg-slate-900 border border-slate-800/80 rounded-2xl p-4 shadow-xl space-y-3">
+                        <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            🧬 Live Calibration Metrics
+                        </h4>
+                        <div class="grid grid-cols-2 gap-2 text-[10px] font-mono bg-slate-950/60 p-3 rounded-lg border border-slate-800">
+                            <div>
+                                <span class="text-slate-500 block">Holding Losses:</span>
+                                <span id="calib-u-holding" class="font-bold text-amber-500">0.00300</span> <span class="text-slate-600">kW/m²K</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 block">Frame Absorption:</span>
+                                <span id="calib-u-heatup" class="font-bold text-amber-500">0.01000</span> <span class="text-slate-600">kWh/m²K</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 block">Total Median Loss U:</span>
+                                <span id="calib-u-total" class="font-bold text-amber-400">0.01600</span> <span class="text-slate-600">kW/m²K</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 block">Blower Scaling:</span>
+                                <span id="calib-blower-slope" class="font-bold text-sky-400 font-bold">0.170</span> <span class="text-slate-600">HP/m³</span>
+                            </div>
+                            <div class="col-span-2 border-t border-slate-800/60 mt-1 pt-1">
+                                <span class="text-slate-500">Blower Base Factor:</span>
+                                <span id="calib-blower-intercept" class="font-bold text-sky-400">0.710</span> <span class="text-slate-600">HP intercept</span>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- DATABASE TAB CONTENT -->
+        <section id="tab-content-database" class="hidden space-y-6">
+            
+            <!-- DATABASE ENTRY / ADD NEW PROFILE PANEL -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-4">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-slate-800 pb-3">
+                    <div>
+                        <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                            ➕ Add Permanent Machine Profile
+                        </h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Custom entries are synchronized permanently to the cloud base and recalibrate structural loss calculations.</p>
+                    </div>
+                </div>
+
+                <!-- Input Grid for New Machine -->
+                <form id="new-machine-form" onsubmit="addMachineToDatabase(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                    <div>
+                        <label class="block text-slate-300 mb-1 font-semibold uppercase tracking-wider text-[10px]">Product Name</label>
+                        <input type="text" id="add-name" required placeholder="e.g. Teflon Sintering Oven" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-slate-300 mb-1 font-semibold uppercase tracking-wider text-[10px]">Dimensions (W x D x H)</label>
+                        <div class="grid grid-cols-3 gap-1">
+                            <input type="number" id="add-w" required placeholder="W" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white focus:outline-none focus:border-amber-500">
+                            <input type="number" id="add-d" required placeholder="D" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white focus:outline-none focus:border-amber-500">
+                            <input type="number" id="add-h" required placeholder="H" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-300 mb-1 font-semibold uppercase tracking-wider text-[10px]">Dim Unit</label>
+                            <select id="add-unit" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2 px-2 h-11 text-white focus:outline-none focus:border-amber-500">
+                                <option value="mm">mm</option>
+                                <option value="in">inch</option>
+                                <option value="ft">feet</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-300 mb-1 font-semibold uppercase tracking-wider text-[10px]">Max Temp</label>
+                            <div class="relative">
+                                <input type="number" id="add-temp" required placeholder="350" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white focus:outline-none focus:border-amber-500">
+                                <span class="absolute right-1.5 top-2.5 text-slate-600">°C</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-slate-300 mb-1 font-semibold uppercase tracking-wider text-[10px]">Rated Power</label>
+                            <div class="relative">
+                                <input type="number" id="add-power" required placeholder="36" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white focus:outline-none focus:border-amber-500">
+                                <span class="absolute right-1.5 top-2.5 text-slate-600">kW</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-slate-300 mb-1 font-semibold uppercase tracking-wider text-[10px]">Blower HP</label>
+                            <div class="relative">
+                                <input type="number" id="add-blower" step="0.01" required placeholder="2.0" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-2 text-white focus:outline-none focus:border-amber-500">
+                                <span class="absolute right-1.5 top-2.5 text-slate-600">HP</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-slate-300 mb-1 font-semibold uppercase tracking-wider text-[10px]">Heater / Circulation Details</label>
+                        <input type="text" id="add-heater" placeholder="e.g. U-Type Tubular Incoloy-825 Heaters" class="w-full bg-slate-950 border border-slate-800 rounded-lg py-2.5 px-3 text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div class="sm:col-span-2 flex items-end">
+                        <button type="submit" class="w-full h-11 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg transition-colors shadow-md shadow-amber-500/10">
+                            ⚙️ Add and Calibrate Calculation Engine
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Filters & Stats row -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+                
+                <!-- Search -->
+                <div class="md:col-span-2 relative">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <svg class="h-5 w-5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </span>
+                    <input type="text" id="db-search" oninput="filterDatabase()" placeholder="Search (e.g. Teflon, Industrial, Baking, 440v...)" class="w-full pl-10 bg-slate-900 border border-slate-800 rounded-xl py-3 px-4 text-white text-sm focus:outline-none focus:border-amber-500 shadow-lg">
+                </div>
+
+                <!-- Fast Preset Temperature Filter -->
+                <div>
+                    <select id="db-temp-filter" onchange="filterDatabase()" class="w-full bg-slate-900 border border-slate-800 rounded-xl h-12 px-4 text-slate-300 text-sm focus:outline-none focus:border-amber-500 shadow-lg">
+                        <option value="all">Operating Temperature (All)</option>
+                        <option value="low">Low Temp (≤ 100°C)</option>
+                        <option value="mid">Medium Temp (101°C - 250°C)</option>
+                        <option value="high">High Temp (> 250°C)</option>
+                    </select>
+                </div>
+
+            </div>
+
+            <!-- Table / Grid Container Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                <div class="px-4 py-4 sm:px-6 border-b border-slate-800 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-slate-900/50">
+                    <div>
+                        <h2 class="text-sm font-semibold text-white uppercase tracking-wider">Historical & Custom Records Directory</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Click any record below to instantly load its configurations into the calculator!</p>
+                    </div>
+                    <span id="db-count-badge" class="text-xs bg-amber-500/15 text-amber-400 border border-amber-500/30 px-2.5 py-1 rounded-full font-semibold">87 Records found</span>
+                </div>
+                
+                <!-- Desktop Table View -->
+                <div class="hidden md:block overflow-x-auto max-h-[600px]">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-950/60 text-slate-400 uppercase tracking-wider font-semibold border-b border-slate-800 sticky top-0 z-10">
+                                <th class="p-4">Action</th>
+                                <th class="p-4">Product Name</th>
+                                <th class="p-4">Original Area Dimension</th>
+                                <th class="p-4 text-center">Volume (m³)</th>
+                                <th class="p-4">Max Temp (°C)</th>
+                                <th class="p-4">Power Supply</th>
+                                <th class="p-4">Blower Air Circulation</th>
+                                <th class="p-4">Heater Type</th>
+                            </tr>
+                        </thead>
+                        <tbody id="db-tbody" class="divide-y divide-slate-800/60">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Mobile Card Layout -->
+                <div id="db-mobile-cards" class="md:hidden grid grid-cols-1 gap-4 p-4 max-h-[600px] overflow-y-auto bg-slate-950/20">
+                    <!-- Cards populated dynamically via JS -->
+                </div>
+            </div>
+
+        </section>
+
+        <!-- HEATING ELEMENT GUIDE TAB -->
+        <section id="tab-content-heater-guide" class="hidden space-y-6">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-6">
+                <div class="border-b border-slate-800 pb-4">
+                    <h2 class="text-xl font-bold text-white">🔥 Industrial Oven Heating Element Selection Guide</h2>
+                    <p class="text-xs text-slate-400 mt-1">Empirical materials metallurgy & engineering guide for industrial thermal systems.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    
+                    <!-- Finned Air Heaters -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-3 relative overflow-hidden">
+                        <div class="absolute -right-4 -bottom-4 text-slate-900 font-bold text-6xl pointer-events-none">01</div>
+                        <h3 class="text-sm font-bold text-amber-500 uppercase tracking-wider flex items-center gap-1.5">
+                            🌀 Normal Finned Heaters
+                        </h3>
+                        <span class="inline-block text-[9px] font-bold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">Best for: Low Temps (Up to 150°C)</span>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            These elements consist of resistance wire enclosed in a steel or SS304 tube, wrapped with dynamic surface fins to maximize heat dissipation into forced convection blower air.
+                        </p>
+                        <div class="text-xs space-y-1.5 pt-2">
+                            <div class="flex items-center gap-1.5"><span class="text-amber-500">✓</span> Highly economical for entry systems</div>
+                            <div class="flex items-center gap-1.5"><span class="text-amber-500">✓</span> Maximum surface heat transmission</div>
+                            <div class="flex items-center gap-1.5"><span class="text-red-400">✗</span> Rapid scaling / sheathing rust above 200°C</div>
+                        </div>
+                    </div>
+
+                    <!-- Incoloy Tubular Heaters -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-3 relative overflow-hidden">
+                        <div class="absolute -right-4 -bottom-4 text-slate-900 font-bold text-6xl pointer-events-none">02</div>
+                        <h3 class="text-sm font-bold text-red-400 uppercase tracking-wider flex items-center gap-1.5">
+                            ⚙️ Incoloy U-Type Heaters
+                        </h3>
+                        <span class="inline-block text-[9px] font-bold px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/25">Best for: Mid Temps (150°C - 350°C)</span>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            Formed of heavy-duty **Incoloy-825 / 800 sheathing**, these sealed elements offer robust immunity to structural oxidation, thermal stresses, and localized scaling at high temperature values.
+                        </p>
+                        <div class="text-xs space-y-1.5 pt-2">
+                            <div class="flex items-center gap-1.5"><span class="text-emerald-400">✓</span> High corrosion / moisture resistance</div>
+                            <div class="flex items-center gap-1.5"><span class="text-emerald-400">✓</span> Mechanically rigid for fast circulation</div>
+                            <div class="flex items-center gap-1.5"><span class="text-red-400">✗</span> Power limits restrict temperatures above 400°C</div>
+                        </div>
+                    </div>
+
+                    <!-- Kanthal Coil Heaters -->
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-5 space-y-3 relative overflow-hidden">
+                        <div class="absolute -right-4 -bottom-4 text-slate-900 font-bold text-6xl pointer-events-none">03</div>
+                        <h3 class="text-sm font-bold text-purple-400 uppercase tracking-wider flex items-center gap-1.5">
+                            ⚡ Kanthal Open-Coils
+                        </h3>
+                        <span class="inline-block text-[9px] font-bold px-2 py-0.5 rounded bg-purple-500/10 text-purple-400 border border-purple-500/25">Best for: High Temps (350°C - 1200°C)</span>
+                        <p class="text-xs text-slate-400 leading-relaxed">
+                            Kanthal-A1 (Iron-Chromium-Aluminum alloy) open heating coils, supported by dynamic ceramic insulators, enable sheer high-temperature performance with sheathing-free thermal radiation.
+                        </p>
+                        <div class="text-xs space-y-1.5 pt-2">
+                            <div class="flex items-center gap-1.5"><span class="text-emerald-400">✓</span> Absolute stability up to 1400°C</div>
+                            <div class="flex items-center gap-1.5"><span class="text-emerald-400">✓</span> Infinite thermal shock survival</div>
+                            <div class="flex items-center gap-1.5"><span class="text-red-400">✗</span> Naked coils require strict mechanical guards</div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="p-4 bg-slate-950 border border-slate-800 rounded-xl text-xs space-y-2">
+                    <p class="font-semibold text-slate-200">🔍 Summary Metallurgical Analysis:</p>
+                    <p class="text-slate-400 leading-relaxed">
+                        For operations exceeding **350°C**, sheathed tubular heating elements fail internally because their Magnesium Oxide (MgO) dielectric insulation begins conducting leakage current, which can trip safety earth fault breakers. Therefore, for powder sintering and high-temp PTFE curing, **Kanthal Coils** on ceramic tube carriers are highly recommended. For paint, baking, and moisture curing up to **350°C**, sheathed **Incoloy tubular elements** are the safest and most reliable choices.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- STICKY FLOATING HUD FOR MOBILE VIEWPORTS -->
+    <div id="mobile-sticky-hud" class="lg:hidden fixed bottom-4 left-4 right-4 bg-slate-900/95 backdrop-blur-md border border-amber-500/30 shadow-2xl rounded-2xl p-4 flex items-center justify-between z-40 transition-transform duration-300 transform translate-y-0">
+        <div class="flex items-center gap-4">
+            <div class="space-y-0.5">
+                <span class="text-[9px] font-semibold text-amber-400 uppercase tracking-widest block">Predictive Power</span>
+                <div class="flex items-baseline gap-1">
+                    <span id="hud-total-power" class="text-2xl font-black text-white">64.2</span>
+                    <span class="text-xs font-bold text-amber-500">kW</span>
+                </div>
+            </div>
+            <div class="w-px h-8 bg-slate-800"></div>
+            <div class="space-y-0.5">
+                <span class="text-[9px] font-semibold text-sky-400 uppercase tracking-widest block">Blower Specs</span>
+                <div class="flex items-baseline gap-1">
+                    <span id="hud-blower-hp" class="text-2xl font-black text-white">2.0</span>
+                    <span class="text-xs font-bold text-sky-500">HP</span>
+                </div>
+            </div>
+        </div>
+        <button onclick="scrollToResults()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl flex items-center gap-1 transition-all shadow-lg active:scale-95">
+            Details
+            <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 13l-7 7-7-7m14-6l-7 7-7-7"></path></svg>
+        </button>
+    </div>
+
+    <!-- Firebase JS SDK Imports (Modular ES6 via CDN) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // =====================================================================
+        // YOUR FIREBASE CONFIGURATION (FOR GITHUB PERSISTENT CLOUD STORAGE)
+        // =====================================================================
+        // Paste your Firebase Config object here to enable permanent cloud syncing:
+        const MY_CUSTOM_FIREBASE_CONFIG = {
+            /* apiKey: "YOUR_API_KEY",
+            authDomain: "your-project-id.firebaseapp.com",
+            projectId: "your-project-id",
+            storageBucket: "your-project-id.appspot.com",
+            messagingSenderId: "your-sender-id",
+            appId: "your-app-id" 
+            */
+        };
+
+        // Global dataset base
+        const HISTORICAL_DATABASE = [
+            {"id": 1, "name": "Baking Oven", "wa": "2ft Width x 2ft Depth x 2ft Height", "power": "5 kW", "temp": 300, "air": "1/10 Motor – 1 Nos", "heating": "U-type tubular heater – Electrical", "vol": 0.227, "kw": 5.0, "hp": 0.1},
+            {"id": 2, "name": "Motor Heating Oven", "wa": "34” Width x 32” Depth x 42” Height", "power": "6 kw / 3 Phase / 440v", "temp": 60, "air": "1/10 HP Blower – 1 No", "heating": "U-type tubular heater – Electrical", "vol": 0.749, "kw": 6.0, "hp": 0.1},
+            {"id": 3, "name": "Industrial Oven", "wa": "24” Width x 36” Depth x 48” Height", "power": "7.5 kw / 3 Phase / 440v", "temp": 150, "air": "0.5 HP Blower – 1 No", "heating": "U-type tubular heater – Electrical", "vol": 0.68, "kw": 7.5, "hp": 0.5},
+            {"id": 4, "name": "Industrial Oven", "wa": "3ft Width x 3ft Depth x 2ft Height", "power": "7.5 kw / 3 Phase / 440v", "temp": 150, "air": "½ HP Blower", "heating": "U-type tubular heater – Electrical", "vol": 0.51, "kw": 7.5, "hp": 0.5},
+            {"id": 5, "name": "Teflon Coating Oven", "wa": "24” Width x 30” Depth x 20” Height", "power": "7.5 kw / 3 Phase / 440v", "temp": 450, "air": "½ HP Blower", "heating": "N/A", "vol": 0.236, "kw": 7.5, "hp": 0.5},
+            {"id": 6, "name": "Welding Rod Drying Oven", "wa": "650mm Width x 1090mm Depth x 630mm Height", "power": "18 kw / 3 Phase / 440v", "temp": 400, "air": "½ HP Blower", "heating": "N/A", "vol": 0.446, "kw": 18.0, "hp": 0.5},
+            {"id": 7, "name": "Charcoal Briquettes Drying Oven", "wa": "7ft L x 14ft D x 7ft H", "power": "80kW", "temp": 100, "air": "2 HP Blower – 3 Nos", "heating": "N/A", "vol": 19.425, "kw": 80.0, "hp": 6.0},
+            {"id": 8, "name": "Industrial Oven", "wa": "1000mm Width x 1000mm Depth x 2100mm Height", "power": "24 kw / 3 Phase / 440v", "temp": 200, "air": "1 HP Blower", "heating": "N/A", "vol": 2.1, "kw": 24.0, "hp": 1.0},
+            {"id": 9, "name": "Core Pre-Heating Oven", "wa": "2000mm Width x 2000mm Depth x 2000mm Height", "power": "75 kw / 3 Phase / 440v", "temp": 300, "air": "2 HP Blower – 2 No’s", "heating": "U-type tubular heater – Electrical", "vol": 8.0, "kw": 75.0, "hp": 4.0},
+            {"id": 10, "name": "Polyurethane Pre-Heat Oven - 100 Kg", "wa": "1200mm Width x 1200m Depth x 1700mm Height", "power": "12 kw / 3 Phase / 440v", "temp": 80, "air": "1 HP Blower – 1 No", "heating": "U-type tubular heater – Electrical", "vol": 2.448, "kw": 12.0, "hp": 1.0},
+            {"id": 11, "name": "Paddy Dryer machine", "wa": "2.5M Width x 3M Depth x 1.7M Height", "power": "18kw", "temp": 60, "air": "2 HP Blower – 1 No", "heating": "N/A", "vol": 12.75, "kw": 18.0, "hp": 2.0},
+            {"id": 12, "name": "Biomass Drying Oven", "wa": "10ft L x 10ft D x 9ft H", "power": "80 kW", "temp": 80, "air": "2 HP Blower – 1 No", "heating": "N/A", "vol": 25.485, "kw": 80.0, "hp": 2.0},
+            {"id": 13, "name": "Electric Heated Industrial Oven", "wa": "1200mm Width x 1200mm Depth x 1500mm Height", "power": "18kw / 3 Phase", "temp": 250, "air": "½ HP Blower – 1 No", "heating": "U-type tubular heater", "vol": 2.16, "kw": 18.0, "hp": 0.5},
+            {"id": 14, "name": "Powder Coating Oven", "wa": "1000mm Width x 1000mm Depth x 1500mm Height", "power": "18 kw / 3 Phase", "temp": 250, "air": "½ HP Blower – 1 No", "heating": "N/A", "vol": 1.5, "kw": 18.0, "hp": 0.5},
+            {"id": 15, "name": "High Temp Industrial Oven", "wa": "12” Width x 12” Depth x 12” Height", "power": "3 kw / Single Phase", "temp": 500, "air": "N/A", "heating": "N/A", "vol": 0.028, "kw": 3.0, "hp": null},
+            {"id": 16, "name": "Rotary Oven", "wa": "3ft Width x 3ft Depth x 5ft Height", "power": "12 kw", "temp": 250, "air": "0.5 HP Blower", "heating": "N/A", "vol": 1.274, "kw": 12.0, "hp": 0.5},
+            {"id": 17, "name": "Batch Type Bakery Oven", "wa": "4ft Width x 4ft Depth x 4ft Height", "power": "18kw / 440v", "temp": 300, "air": "1 HP Blower – 1 No", "heating": "N/A", "vol": 1.812, "kw": 18.0, "hp": 1.0},
+            {"id": 18, "name": "Industrial Oven", "wa": "1500mm Width x 1500mm Depth x 1500mm Height", "power": "24 kW / 3 phase", "temp": 200, "air": "1 HP Blower – 1 No", "heating": "N/A", "vol": 3.375, "kw": 24.0, "hp": 1.0},
+            {"id": 19, "name": "Electric Oven", "wa": "1200mm Width x 1200mm Depth x 1200mm Height", "power": "18 kW / 3 Phase", "temp": 250, "air": "½ HP Blower", "heating": "U-Type Tublar Heaters", "vol": 1.728, "kw": 18.0, "hp": 0.5},
+            {"id": 20, "name": "Walk-in Industrial Oven", "wa": "1500mm Width x 1500mm Depth x 1800mm Height", "power": "30 kW / 3 Phase", "temp": 200, "air": "1 HP Blower – 1 No", "heating": "Tubular Type Electrical Heaters", "vol": 4.05, "kw": 30.0, "hp": 1.0},
+            {"id": 21, "name": "Heavy Duty Industrial Oven", "wa": "2000mm Width x 2000mm Depth x 2000mm Height", "power": "45 kw / 3 Phase", "temp": 250, "air": "2 HP Blower", "heating": "N/A", "vol": 8.0, "kw": 45.0, "hp": 2.0},
+            {"id": 22, "name": "Small Lab Oven", "wa": "450mm Width x 450mm Depth x 450mm Height", "power": "3 kw / Single Phase", "temp": 200, "air": "¼ HP Blower", "heating": "Tubular Air Heaters", "vol": 0.091, "kw": 3.0, "hp": 0.25},
+            {"id": 23, "name": "Precision Industrial Oven", "wa": "1000mm Width x 1000mm Depth x 1200mm Height", "power": "15 kw / 3 Phase", "temp": 300, "air": "1 HP Blower – 1 No", "heating": "U-type heaters", "vol": 1.2, "kw": 15.0, "hp": 1.0},
+            {"id": 24, "name": "Tray Dryer (12 Trays)", "wa": "3ft Width x 2ft Depth x 3.5ft Height", "power": "6 kW / Single Phase", "temp": 120, "air": "0.5 HP Blower", "heating": "Air Fin Heaters", "vol": 0.595, "kw": 6.0, "hp": 0.5},
+            {"id": 25, "name": "Tray Dryer (24 Trays)", "wa": "3ft Width x 3ft Depth x 5ft Height", "power": "9 kW / 3 Phase", "temp": 150, "air": "1 HP Blower", "heating": "Electrical Fin Heaters", "vol": 1.274, "kw": 9.0, "hp": 1.0},
+            {"id": 26, "name": "Tray Dryer (48 Trays)", "wa": "6ft Width x 3ft Depth x 5ft Height", "power": "18 kW / 3 Phase", "temp": 150, "air": "1 HP Blower – 2 Nos", "heating": "Electrical Fin Heaters", "vol": 2.548, "kw": 18.0, "hp": 2.0},
+            {"id": 27, "name": "Tray Dryer (96 Trays)", "wa": "6ft Width x 6ft Depth x 6ft Height", "power": "36 kW / 3 Phase", "temp": 150, "air": "2 HP Blower – 2 Nos", "heating": "Electrical Fin Heaters", "vol": 6.116, "kw": 36.0, "hp": 4.0},
+            {"id": 28, "name": "Coil Preheating Oven", "wa": "1500mm Width x 1000mm Depth x 1200mm Height", "power": "18 kw / 3 Phase", "temp": 150, "air": "1 HP Blower", "heating": "N/A", "vol": 1.8, "kw": 18.0, "hp": 1.0},
+            {"id": 29, "name": "Curing Oven", "wa": "1000mm Width x 1000mm Depth x 1000mm Height", "power": "12 kw / 3 Phase", "temp": 200, "air": "0.5 HP Blower", "heating": "U-type heaters", "vol": 1.0, "kw": 12.0, "hp": 0.5},
+            {"id": 30, "name": "Varnish Curing Oven", "wa": "1200mm Width x 1200mm Depth x 1200mm Height", "power": "15 kw / 3 Phase", "temp": 180, "air": "1 HP Blower", "heating": "Electrical Heaters", "vol": 1.728, "kw": 15.0, "hp": 1.0},
+            {"id": 31, "name": "Rubber Curing Oven", "wa": "1500mm Width x 1200mm Depth x 1500mm Height", "power": "24 kw / 3 Phase", "temp": 250, "air": "1 HP Blower – 2 Nos", "heating": "Electrical Tubular Heaters", "vol": 2.7, "kw": 24.0, "hp": 2.0},
+            {"id": 32, "name": "Transformer Drying Oven", "wa": "2000mm Width x 2000mm Depth x 3000mm Height", "power": "48 kw / 3 Phase", "temp": 120, "air": "2 HP Blower – 2 Nos", "heating": "Electrical Fin Type", "vol": 12.0, "kw": 48.0, "hp": 4.0},
+            {"id": 33, "name": "Pesticide Drying Oven", "wa": "1800mm Width x 1800mm Depth x 2000mm Height", "power": "36 kw / 3 Phase", "temp": 100, "air": "2 HP Blower", "heating": "Electrical Heaters", "vol": 6.48, "kw": 36.0, "hp": 2.0},
+            {"id": 34, "name": "Chemical Drying Oven", "wa": "8ft Width x 8ft Depth x 9ft Height", "power": "60 kw / 3 Phase", "temp": 120, "air": "3 HP Blower – 1 No", "heating": "N/A", "vol": 16.311, "kw": 60.0, "hp": 3.0},
+            {"id": 35, "name": "Food Dehydrator Oven", "wa": "1500mm Width x 1000mm Depth x 1500mm Height", "power": "18 kw", "temp": 100, "air": "1 HP Blower", "heating": "Fin Type Heaters", "vol": 2.25, "kw": 18.0, "hp": 1.0},
+            {"id": 36, "name": "Paint Baking Oven", "wa": "1200mm Width x 1000mm Depth x 1200mm Height", "power": "15 kw", "temp": 200, "air": "0.5 HP Blower", "heating": "Fin Type Heaters", "vol": 1.44, "kw": 15.0, "hp": 0.5},
+            {"id": 37, "name": "Paint Drying Oven", "wa": "1500mm Width x 1500mm Depth x 1500mm Height", "power": "24 kw", "temp": 180, "air": "1 HP Blower", "heating": "Tubular Heaters", "vol": 3.375, "kw": 24.0, "hp": 1.0},
+            {"id": 38, "name": "Anodizing Drying Oven", "wa": "1000mm Width x 800mm Depth x 1000mm Height", "power": "12 kw", "temp": 150, "air": "0.5 HP Blower", "heating": "N/A", "vol": 0.8, "kw": 12.0, "hp": 0.5},
+            {"id": 39, "name": "Polymer Resin Oven", "wa": "1800mm Width x 1500mm Depth x 1800mm Height", "power": "30 kw", "temp": 220, "air": "1.5 HP Blower", "heating": "Electrical Heaters", "vol": 4.86, "kw": 30.0, "hp": 1.5},
+            {"id": 40, "name": "High Volume Batch Oven", "wa": "2200mm Width x 2200mm Depth x 2500mm Height", "power": "60 kw", "temp": 250, "air": "2 HP Blower – 2 Nos", "heating": "N/A", "vol": 12.25, "kw": 60.0, "hp": 4.0},
+            {"id": 41, "name": "Composite Material Oven", "wa": "1500mm Width x 1500mm Depth x 2000mm Height", "power": "36 kw", "temp": 300, "air": "2 HP Blower", "heating": "Fin Type Tubular Heaters", "vol": 4.5, "kw": 36.0, "hp": 2.0},
+            {"id": 42, "name": "Core Drying Oven", "wa": "1200mm Width x 1000mm Depth x 1000mm Height", "power": "18 kw", "temp": 200, "air": "1 HP Blower", "heating": "N/A", "vol": 1.2, "kw": 18.0, "hp": 1.0},
+            {"id": 43, "name": "Heavy Foundry Core Oven", "wa": "2500mm Width x 2500mm Depth x 2300mm Height", "power": "72 kw", "temp": 250, "air": "2 HP Blower – 2 Nos", "heating": "U-type Tubular", "vol": 14.375, "kw": 72.0, "hp": 4.0},
+            {"id": 44, "name": "Brake Lining Curing Oven", "wa": "1200mm Width x 1200mm Depth x 1200mm Height", "power": "24 kw", "temp": 300, "air": "1 HP Blower", "heating": "N/A", "vol": 1.728, "kw": 24.0, "hp": 1.0},
+            {"id": 45, "name": "Glass Curing Oven", "wa": "1500mm Width x 1000mm Depth x 1200mm Height", "power": "18 kw", "temp": 220, "air": "1 HP Blower", "heating": "Tubular Air Heaters", "vol": 1.8, "kw": 18.0, "hp": 1.0},
+            {"id": 46, "name": "PTFE Baking Oven", "wa": "1000mm Width x 1000mm Depth x 1000mm Height", "power": "15 kw", "temp": 400, "air": "1 HP Blower", "heating": "High temp tubular heaters", "vol": 1.0, "kw": 15.0, "hp": 1.0},
+            {"id": 47, "name": "Teflon Curing Batch Oven", "wa": "1500mm Width x 1500mm Depth x 1500mm Height", "power": "36 kw", "temp": 450, "air": "2 HP Blower", "heating": "N/A", "vol": 3.375, "kw": 36.0, "hp": 2.0},
+            {"id": 48, "name": "Industrial Cabinet Oven", "wa": "800mm Width x 800mm Depth x 1000mm Height", "power": "12 kw", "temp": 200, "air": "0.5 HP Blower", "heating": "U-type Tubular", "vol": 0.64, "kw": 12.0, "hp": 0.5},
+            {"id": 49, "name": "Dual Compartment Oven", "wa": "2000mm Width x 1000mm Depth x 1500mm Height", "power": "36 kw", "temp": 180, "air": "1 HP Blower – 2 Nos", "heating": "N/A", "vol": 3.0, "kw": 36.0, "hp": 2.0},
+            {"id": 50, "name": "Lab Drying Cabinet", "wa": "600mm Width x 600mm Depth x 800mm Height", "power": "6 kw", "temp": 150, "air": "0.25 HP Blower", "heating": "N/A", "vol": 0.288, "kw": 6.0, "hp": 0.25},
+            {"id": 51, "name": "High Temp Muffle Oven", "wa": "300mm Width x 300mm Depth x 300mm Height", "power": "4.5 kw", "temp": 500, "air": "N/A", "heating": "Heavy duty coils", "vol": 0.027, "kw": 4.5, "hp": null},
+            {"id": 52, "name": "Automotive Part Curing Oven", "wa": "1800mm Width x 1200mm Depth x 1200mm Height", "power": "24 kw", "temp": 220, "air": "1 HP Blower", "heating": "Tubular heating element", "vol": 2.592, "kw": 24.0, "hp": 1.0},
+            {"id": 53, "name": "Electrical Coil Varnish Oven", "wa": "1000mm Width x 1000mm Depth x 1200mm Height", "power": "15 kw", "temp": 180, "air": "0.5 HP Blower", "heating": "U-type Tubular", "vol": 1.2, "kw": 15.0, "hp": 0.5},
+            {"id": 54, "name": "Stator Pre-Heating Oven", "wa": "1500mm Width x 1500mm Depth x 1200mm Height", "power": "24 kw", "temp": 200, "air": "1 HP Blower", "heating": "U-type Tubular", "vol": 2.7, "kw": 24.0, "hp": 1.0},
+            {"id": 55, "name": "Industrial Drying Oven", "wa": "2000mm Width x 1500mm Depth x 2000mm Height", "power": "45 kw", "temp": 150, "air": "2 HP Blower", "heating": "Tubular air heater", "vol": 6.0, "kw": 45.0, "hp": 2.0},
+            {"id": 56, "name": "Drying Chamber for Sludge", "wa": "3000mm Width x 2000mm Depth x 2000mm Height", "power": "75 kw", "temp": 120, "air": "2 HP Blower – 2 Nos", "heating": "N/A", "vol": 12.0, "kw": 75.0, "hp": 4.0},
+            {"id": 57, "name": "Welding Electrode Heating Oven", "wa": "500mm Width x 500mm Depth x 800mm Height", "power": "9 kw", "temp": 350, "air": "0.5 HP Blower", "heating": "N/A", "vol": 0.2, "kw": 9.0, "hp": 0.5},
+            {"id": 58, "name": "Aluminum Ageing Oven", "wa": "1500mm Width x 1200mm Depth x 1500mm Height", "power": "24 kw", "temp": 250, "air": "1.5 HP Blower", "heating": "Electrical Heaters", "vol": 2.7, "kw": 24.0, "hp": 1.5},
+            {"id": 59, "name": "Ageing Batch Oven", "wa": "2000mm Width x 2000mm Depth x 1800mm Height", "power": "48 kw", "temp": 200, "air": "2 HP Blower", "heating": "N/A", "vol": 7.2, "kw": 48.0, "hp": 2.0},
+            {"id": 60, "name": "Flash Drying Cabinet", "wa": "800mm Width x 600mm Depth x 1000mm Height", "power": "9 kw", "temp": 150, "air": "0.5 HP Blower", "heating": "Electrical Fin", "vol": 0.48, "kw": 9.0, "hp": 0.5},
+            {"id": 61, "name": "Textile Thermofixing Oven", "wa": "1500mm Width x 1500mm Depth x 1000mm Height", "power": "18 kw", "temp": 180, "air": "1 HP Blower", "heating": "N/A", "vol": 2.25, "kw": 18.0, "hp": 1.0},
+            {"id": 62, "name": "Paper Board Dryer", "wa": "2000mm Width x 1200mm Depth x 1500mm Height", "power": "30 kw", "temp": 120, "air": "1.5 HP Blower", "heating": "Fin type element", "vol": 3.6, "kw": 30.0, "hp": 1.5},
+            {"id": 63, "name": "Core Curing Gas/Electric Oven", "wa": "1800mm Width x 1800mm Depth x 1800mm Height", "power": "45 kw", "temp": 250, "air": "2 HP Blower", "heating": "Fin type tubular", "vol": 5.832, "kw": 45.0, "hp": 2.0},
+            {"id": 64, "name": "Preheating Forging Oven", "wa": "1000mm Width x 1000mm Depth x 800mm Height", "power": "18 kw", "temp": 450, "air": "1 HP Blower", "heating": "High grade coil elements", "vol": 0.8, "kw": 18.0, "hp": 1.0},
+            {"id": 65, "name": "Silicon Curing Batch Oven", "wa": "1200mm Width x 1200mm Depth x 1500mm Height", "power": "24 kw", "temp": 220, "air": "1 HP Blower", "heating": "Electrical element", "vol": 2.16, "kw": 24.0, "hp": 1.0},
+            {"id": 66, "name": "Granules Dryer (High Volume)", "wa": "9ft Width x 9ft Depth x 9ft Height", "power": "90 kw", "temp": 100, "air": "3 HP Blower – 1 No", "heating": "N/A", "vol": 20.813, "kw": 90.0, "hp": 3.0},
+            {"id": 67, "name": "Plastic Pulverizer Heat Cabin", "wa": "1200mm Width x 1000mm Depth x 1200mm Height", "power": "15 kw", "temp": 150, "air": "0.5 HP Blower", "heating": "U-type Tubular", "vol": 1.44, "kw": 15.0, "hp": 0.5},
+            {"id": 68, "name": "Powder Coating Oven (Shed style)", "wa": "1500mm Width x 1500mm Depth x 1800mm Height", "power": "24 kw", "temp": 220, "air": "1 HP Blower", "heating": "N/A", "vol": 4.05, "kw": 24.0, "hp": 1.0},
+            {"id": 69, "name": "Motor Windings Moisture Oven", "wa": "1000mm Width x 1000mm Depth x 1000mm Height", "power": "12 kw", "temp": 120, "air": "0.5 HP Blower", "heating": "U-Type Tubular Heaters", "vol": 1.0, "kw": 12.0, "hp": 0.5},
+            {"id": 70, "name": "Food Dehydrator Dryer", "wa": "4ft Width x 3ft Depth x 5ft Height", "power": "15 kw", "temp": 100, "air": "1 HP Blower", "heating": "Electrical Heaters", "vol": 1.7, "kw": 15.0, "hp": 1.0 },
+            {"id": 71, "name": "Industrial Oven", "wa": "400mm Width x 500mm Depth x 600mm Height", "power": "3000w / 230v", "temp": 100, "air": "¼ HP Blower motor – 1 No", "heating": "N/A", "vol": 0.12, "kw": 3.0, "hp": 0.25},
+            {"id": 72, "name": "Industrial Oven", "wa": "600mm Width x 900mm Depth x 800mm Height", "power": "6000w", "temp": 120, "air": "½ HP Blower Motor", "heating": "N/A", "vol": 0.432, "kw": 6.0, "hp": 0.5},
+            {"id": 73, "name": "Trolley type Industrial Oven", "wa": "4ft Width x 4ft Depth x 6ft Height", "power": "18000w / 440v", "temp": 150, "air": "1 HP Blower Motor – 1 No", "heating": "N/A", "vol": 2.718, "kw": 18.0, "hp": 1.0},
+            {"id": 74, "name": "Industrial Oven", "wa": "60” Width x 60” Depth x 72” Height", "power": "24000w / 440v / 3 phase", "temp": 100, "air": "2 HP – 1 No", "heating": "N/A", "vol": 4.248, "kw": 24.0, "hp": 2.0},
+            {"id": 75, "name": "25 kg Industrial Oven", "wa": "18” Width x 18” Depth x 24” Height", "power": "4.5 kw / Single Phase", "temp": 150, "air": "1 Ton motor", "heating": "N/A", "vol": 0.128, "kw": 4.5, "hp": 1.0},
+            {"id": 76, "name": "Industrial Oven", "wa": "600mm Width x 600mm Depth x 900mm Height", "power": "9 kw / 3 Phase", "temp": 270, "air": "½ HP Blower motor", "heating": "N/A", "vol": 0.324, "kw": 9.0, "hp": 0.5},
+            {"id": 77, "name": "Industrial Oven", "wa": "2500mm Width x 4000mm Depth x 2500mm Height", "power": "75 kW / 440v / 3 Phase", "temp": 200, "air": "2 HP Blower motor – 2 nos", "heating": "N/A", "vol": 25.0, "kw": 75.0, "hp": 4.0},
+            {"id": 78, "name": "Industrial Oven", "wa": "6 ft Width x 9 ft Depth x 7 ft Height", "power": "63kw / 440v / 3 Phase", "temp": 200, "air": "2 HP Blower motor – 2 nos", "heating": "N/A", "vol": 10.76, "kw": 63.0, "hp": 4.0},
+            {"id": 79, "name": "Tray Dryer (12 Trays)", "wa": "3ft Width x 2ft Depth x 3ft Height", "power": "4.5 kw / 230v", "temp": 100, "air": "¼ HP Blower – 1 No", "heating": "N/A", "vol": 0.51, "kw": 4.5, "hp": 0.25},
+            {"id": 80, "name": "Powder Coating Oven", "wa": "2000mm Width x 1500mm Depth x 2000mm Height", "power": "36 kW / 3 Phase", "temp": 220, "air": "2 HP Blower – 1 No", "heating": "Fin types Air heating element", "vol": 6.0, "kw": 36.0, "hp": 2.0},
+            {"id": 81, "name": "Industrial Oven", "wa": "1200mm Width x 1200mm Depth x 1200mm Height", "power": "15 kw / 3 phase / 440v", "temp": 200, "air": "½ HP Blower – 1 No", "heating": "N/A", "vol": 1.728, "kw": 15.0, "hp": 0.5},
+            {"id": 82, "name": "Industrial Oven", "wa": "1000mm Width x 1000mm Depth x 1000mm Height", "power": "12 kw / 3 Phase", "temp": 200, "air": "½ HP Blower – 1 No", "heating": "N/A", "vol": 1.0, "kw": 12.0, "hp": 0.5},
+            {"id": 83, "name": "Powder Coating Oven", "wa": "4ft Width x 4ft Depth x 6.5ft Height", "power": "18 kw", "temp": 200, "air": "1 HP Blower", "heating": "N/A", "vol": 2.945, "kw": 18.0, "hp": 1.0},
+            {"id": 84, "name": "Tray Dryer (24 Trays)", "wa": "3ft Width x 3ft Depth x 5.5ft Height", "power": "9 kw", "temp": 120, "air": "½ HP Blower", "heating": "Fin-Type Tubular Heater", "vol": 1.402, "kw": 9.0, "hp": 0.5},
+            {"id": 85, "name": "Industrial Oven", "wa": "10ft Width x 11ft Depth x 8.5ft Height", "power": "75 kw", "temp": 150, "air": "3 HP Blower – 2 Nos", "heating": "Electrical Fin heaters", "vol": 26.1, "kw": 75.0, "hp": 6.0},
+            {"id": 86, "name": "Trolley Type Industrial Oven", "wa": "1200mm Width x 1500mm Depth x 1800mm Height", "power": "24 kW", "temp": 150, "air": "1 HP Blower – 1 No", "heating": "Tubular air heaters", "vol": 3.24, "kw": 24.0, "hp": 1.0},
+            {"id": 87, "name": "PTFE Sintering Oven", "wa": "1000mm Width x 1000mm Depth x 1200mm Height", "power": "24 kw", "temp": 450, "air": "1 HP Blower – 1 No", "heating": "Electrical Tubular Fin elements", "vol": 1.2, "kw": 24.0, "hp": 1.0}
+        ];
+
+        // Global list containing both historical records and custom inputs
+        let WORKING_DATABASE = [...HISTORICAL_DATABASE];
+
+        // Model Parameter state
+        let currentHoldingU = 0.00300;
+        let currentHeatupU = 0.01000;
+        let currentBlowerSlope = 0.170;
+        let currentBlowerIntercept = 0.710;
+
+        // Active dimension unit state
+        let currentUnit = 'mm';
+
+        // Firebase & Firestore State Variables
+        let db = null;
+        let auth = null;
+        let user = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'tci-ovens';
+
+        // Safe DOM manipulation helpers to protect against race conditions
+        function setElementText(id, text) {
+            const el = document.getElementById(id);
+            if (el) el.innerText = text;
+        }
+
+        function setElementValue(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.value = value;
+        }
+
+        // Initialize App & Firebase connection
+        async function initializeSystem() {
+            // Recalculate original database variables as a fallback baseline
+            recalculateModelParameters();
+            renderDatabaseTable();
+            calculate();
+
+            let firebaseConfig = null;
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                firebaseConfig = JSON.parse(__firebase_config);
+            } else if (MY_CUSTOM_FIREBASE_CONFIG && MY_CUSTOM_FIREBASE_CONFIG.apiKey) {
+                firebaseConfig = MY_CUSTOM_FIREBASE_CONFIG;
+            }
+
+            if (firebaseConfig) {
+                try {
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    // Sign In Anonymously (RULE 3 - Auth Before Queries)
+                    let credential;
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        credential = await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        credential = await signInAnonymously(auth);
+                    }
+                    user = credential.user;
+
+                    // Display complete User ID for discoverability & logs safely
+                    const userBadge = document.getElementById('user-badge');
+                    if (userBadge) {
+                        userBadge.innerText = `UID: ${user.uid}`;
+                        userBadge.classList.remove('hidden');
+                    }
+
+                    // Set up dynamic persistent listener (RULE 1 - Strict Path + RULE 2 - No complex queries)
+                    onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'custom_ovens'), (snapshot) => {
+                        let cloudCustomOvens = [];
+                        snapshot.forEach(doc => {
+                            const data = doc.data();
+                            cloudCustomOvens.push({
+                                id: doc.id,
+                                name: data.name,
+                                wa: data.wa,
+                                power: data.power,
+                                temp: parseFloat(data.temp) || 0,
+                                air: data.air,
+                                heating: data.heating,
+                                vol: parseFloat(data.vol) || 0,
+                                kw: parseFloat(data.kw) || 0,
+                                hp: parseFloat(data.hp) || 0
+                            });
+                        });
+
+                        // Merge historical database with permanently added cloud profiles
+                        WORKING_DATABASE = [...HISTORICAL_DATABASE, ...cloudCustomOvens];
+                        
+                        // Live calibration and metric updates
+                        recalculateModelParameters();
+                        renderDatabaseTable();
+                        calculate();
+
+                        // Update Status HUD
+                        const dot = document.getElementById('sync-dot');
+                        const text = document.getElementById('sync-text');
+                        if (dot) dot.className = "w-2 h-2 rounded-full bg-emerald-500 animate-pulse";
+                        if (text) text.innerText = `Connected & Synced (${WORKING_DATABASE.length} Profiles)`;
+                    }, (err) => {
+                        console.error("Firestore loading error:", err);
+                        fallbackToOffline();
+                    });
+
+                } catch (err) {
+                    console.error("Firebase Initialization Failure:", err);
+                    fallbackToOffline();
+                }
+            } else {
+                fallbackToOffline();
+            }
+        }
+
+        function fallbackToOffline() {
+            const dot = document.getElementById('sync-dot');
+            const text = document.getElementById('sync-text');
+            if (dot) dot.className = "w-2 h-2 rounded-full bg-amber-500";
+            if (text) text.innerText = `Offline Storage (${WORKING_DATABASE.length} Profiles)`;
+        }
+
+        // Switch Tabs
+        function switchTab(tabId) {
+            const tabs = ['calculator', 'database', 'heater-guide'];
+            const hud = document.getElementById('mobile-sticky-hud');
+
+            tabs.forEach(t => {
+                const content = document.getElementById(`tab-content-${t}`);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                if (content && btn) {
+                    if (t === tabId) {
+                        content.classList.remove('hidden');
+                        btn.classList.add('border-amber-500', 'bg-slate-800/50', 'text-white');
+                        btn.classList.remove('border-transparent', 'text-slate-400');
+                    } else {
+                        content.classList.add('hidden');
+                        btn.classList.remove('border-amber-500', 'bg-slate-800/50', 'text-white');
+                        btn.classList.add('border-transparent', 'text-slate-400');
+                    }
+                }
+            });
+
+            // Only show sticky mobile HUD in calculator mode
+            if (hud) {
+                if (tabId === 'calculator') {
+                    hud.style.display = 'flex';
+                    handleHudVisibility();
+                } else {
+                    hud.style.display = 'none';
+                }
+            }
+        }
+
+        // Auto-scroll to summary specs breakdown
+        function scrollToResults() {
+            const results = document.getElementById('results-panel');
+            if (results) {
+                results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        // Monitor if calculated diagnostic panel is in viewport
+        function handleHudVisibility() {
+            const hud = document.getElementById('mobile-sticky-hud');
+            const resultsPanel = document.getElementById('results-panel');
+            const activeTab = document.getElementById('tab-content-calculator');
+            
+            if (!hud || !activeTab) return;
+            
+            if (activeTab.classList.contains('hidden')) {
+                hud.style.display = 'none';
+                return;
+            } else {
+                hud.style.display = 'flex';
+            }
+
+            if (resultsPanel) {
+                const rect = resultsPanel.getBoundingClientRect();
+                if (rect.top < window.innerHeight - 80) {
+                    hud.classList.add('translate-y-24', 'opacity-0');
+                    hud.classList.remove('translate-y-0', 'opacity-100');
+                } else {
+                    hud.classList.remove('translate-y-24', 'opacity-0');
+                    hud.classList.add('translate-y-0', 'opacity-100');
+                }
+            }
+        }
+
+        // Standard helpers to convert strings to numbers
+        function parseWorkingArea(waStr) {
+            if (!waStr) return null;
+            waStr = waStr.toLowerCase().replace(/”|“|"/g, 'in');
+            let parts = waStr.split('x');
+            if (parts.length !== 3) {
+                parts = waStr.split('l');
+                if (parts.length < 3) return null;
+            }
+            
+            function extractValToM(part) {
+                let numMatch = part.match(/[\d\.]+/);
+                if (!numMatch) return null;
+                let val = parseFloat(numMatch[0]);
+                
+                if (part.includes('mm')) return val / 1000.0;
+                if (part.includes('cm')) return val / 100.0;
+                if (part.includes('ft') || part.includes("'") || part.includes('’')) return val * 0.3048;
+                if (part.includes('in') || part.includes('”') || part.includes('"')) return val * 0.0254;
+                if (part.includes('m')) return val; 
+                if (val > 100) return val / 1000.0;
+                return val * 0.0254;
+            }
+            
+            let w = extractValToM(parts[0]);
+            let d = extractValToM(parts[1]);
+            let h = extractValToM(parts[2]);
+            
+            if (w !== null && d !== null && h !== null) {
+                return {
+                    vol: w * d * h,
+                    sa: 2 * (w*d + w*h + d*h)
+                };
+            }
+            return null;
+        }
+
+        function parsePower(powerStr) {
+            if (!powerStr) return 0;
+            powerStr = powerStr.toLowerCase();
+            let match = powerStr.match(/([\d\.]+)\s*(kw|w)/);
+            if (match) {
+                let val = parseFloat(match[1]);
+                if (match[2] === 'w') return val / 1000.0;
+                return val;
+            }
+            let bareMatch = powerStr.match(/[\d\.]+/);
+            if (bareMatch) {
+                let val = parseFloat(bareMatch[0]);
+                if (val > 1000) return val / 1000.0;
+                return val;
+            }
+            return 0;
+        }
+
+        function parseBlower(airStr) {
+            if (!airStr) return null;
+            airStr = airStr.toLowerCase().replace('½', '0.5').replace('¼', '0.25').replace('¾', '0.75');
+            let fracMatch = airStr.match(/(\d+)\/(\d+)/);
+            let hp = 0;
+            if (fracMatch) {
+                hp = parseFloat(fracMatch[1]) / parseFloat(fracMatch[2]);
+            } else {
+                let numMatch = airStr.match(/([\d\.]+)\s*(hp|motor|ton)/);
+                if (numMatch) {
+                    hp = parseFloat(numMatch[1]);
+                }
+            }
+            let qtyMatch = airStr.match(/(\d+)\s*(nos|no|no’s)/);
+            let qty = qtyMatch ? parseInt(qtyMatch[1]) : 1;
+            return hp > 0 ? hp * qty : null;
+        }
+
+        // Live parameter calibration based on whole dataset
+        function recalculateModelParameters() {
+            let validUItems = [];
+            let validBlowerItems = [];
+
+            WORKING_DATABASE.forEach(item => {
+                let parsedDims = parseWorkingArea(item.wa);
+                if (parsedDims) {
+                    item.vol = parsedDims.vol;
+                    item.sa = parsedDims.sa;
+                } else {
+                    item.vol = item.vol || 1.0;
+                    item.sa = item.sa || 6.0;
+                }
+
+                let kw = item.kw || parsePower(item.power);
+                item.kw = kw;
+
+                let hp = (item.hp !== undefined && item.hp !== null) ? item.hp : parseBlower(item.air);
+                item.hp = hp;
+
+                if (item.sa > 0 && item.temp > 30 && kw > 0) {
+                    let u_val = kw / (item.sa * (item.temp - 30));
+                    validUItems.push(u_val);
+                }
+
+                if (item.vol > 0 && hp !== null && hp > 0) {
+                    validBlowerItems.push({ x: item.vol, y: hp });
+                }
+            });
+
+            // 1. Calculate dynamic Median U
+            let medianU = 0.01600; 
+            if (validUItems.length > 0) {
+                validUItems.sort((a,b) => a-b);
+                let mid = Math.floor(validUItems.length / 2);
+                medianU = validUItems.length % 2 !== 0 ? validUItems[mid] : (validUItems[mid - 1] + validUItems[mid]) / 2;
+            }
+            medianU = Math.max(0.004, Math.min(0.04, medianU)); 
+
+            currentHoldingU = medianU * 0.1875;
+            currentHeatupU = medianU * 0.625;
+
+            // 2. Perform live ordinary least-squares regression for Blower HP vs Volume
+            let blowerSlope = 0.170;
+            let blowerIntercept = 0.710;
+
+            if (validBlowerItems.length >= 2) {
+                let n = validBlowerItems.length;
+                let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+                validBlowerItems.forEach(pt => {
+                    sumX += pt.x;
+                    sumY += pt.y;
+                    sumXY += pt.x * pt.y;
+                    sumXX += pt.x * pt.x;
+                });
+                let denom = (n * sumXX - sumX * sumX);
+                if (denom !== 0) {
+                    blowerSlope = (n * sumXY - sumX * sumY) / denom;
+                    blowerIntercept = (sumY - blowerSlope * sumX) / n;
+                }
+                blowerSlope = Math.max(0.01, Math.min(1.5, blowerSlope));
+                blowerIntercept = Math.max(0.05, Math.min(4.0, blowerIntercept));
+            }
+
+            currentBlowerSlope = blowerSlope;
+            currentBlowerIntercept = blowerIntercept;
+
+            // Update parameters safely in HTML display
+            setElementText('calib-u-holding', currentHoldingU.toFixed(5));
+            setElementText('calib-u-heatup', currentHeatupU.toFixed(5));
+            setElementText('calib-u-total', medianU.toFixed(5));
+            setElementText('calib-blower-slope', currentBlowerSlope.toFixed(3));
+            setElementText('calib-blower-intercept', currentBlowerIntercept.toFixed(3));
+
+            // Update badge totals safely
+            setElementText('header-db-count', WORKING_DATABASE.length);
+        }
+
+        // Add user profile permanently to Cloud Firestore
+        async function addMachineToDatabase(event) {
+            event.preventDefault();
+
+            // Guard access to elements safely
+            const getValById = (id) => {
+                const el = document.getElementById(id);
+                return el ? el.value : '';
+            };
+
+            const name = getValById('add-name');
+            const w = parseFloat(getValById('add-w')) || 0;
+            const d = parseFloat(getValById('add-d')) || 0;
+            const h = parseFloat(getValById('add-h')) || 0;
+            const unit = getValById('add-unit');
+            const temp = parseFloat(getValById('add-temp')) || 0;
+            const power = parseFloat(getValById('add-power')) || 0;
+            const blower = parseFloat(getValById('add-blower')) || 0;
+            const heater = getValById('add-heater') || "N/A";
+
+            // Generate dimensions string
+            const waStr = `${w}${unit} Width x ${d}${unit} Depth x ${h}${unit} Height`;
+            const powerStr = `${power} kW`;
+            const blowerStr = `${blower} HP Blower`;
+
+            const parsedDims = parseWorkingArea(waStr);
+            const volume = parsedDims ? parsedDims.vol : 1.0;
+
+            const newRecord = {
+                name: name,
+                wa: waStr,
+                power: powerStr,
+                temp: temp,
+                air: blowerStr,
+                heating: heater,
+                vol: volume,
+                kw: power,
+                hp: blower,
+                timestamp: new Date().getTime()
+            };
+
+            // Sign in verification before operations (RULE 3)
+            if (db && user) {
+                try {
+                    // Strict Path mapping (RULE 1)
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'custom_ovens'), newRecord);
+                    showToast(`"${name}" saved permanently in corporate database!`);
+                    const form = document.getElementById('new-machine-form');
+                    if (form) form.reset();
+                } catch (e) {
+                    console.error("Firestore save error:", e);
+                    showToast("Firestore write permission error.", "error");
+                }
+            } else {
+                // local fallback
+                newRecord.id = WORKING_DATABASE.length + 1;
+                WORKING_DATABASE.push(newRecord);
+                recalculateModelParameters();
+                renderDatabaseTable();
+                calculate();
+                const form = document.getElementById('new-machine-form');
+                if (form) form.reset();
+                showToast(`Offline warning: Saved locally to memory but not synced.`, "error");
+            }
+        }
+
+        // Set Dimension Input Unit
+        function setUnit(unit) {
+            currentUnit = unit;
+            
+            const units = ['mm', 'in', 'ft'];
+            units.forEach(u => {
+                const btn = document.getElementById(`unit-${u}`);
+                if (btn) {
+                    if (u === unit) {
+                        btn.classList.add('bg-amber-500', 'text-slate-950');
+                        btn.classList.remove('text-slate-400');
+                    } else {
+                        btn.classList.remove('bg-amber-500', 'text-slate-950');
+                        btn.classList.add('text-slate-400');
+                    }
+                }
+            });
+
+            const labels = document.querySelectorAll('.active-unit-label');
+            labels.forEach(l => l.innerText = unit);
+
+            const wInput = document.getElementById('width');
+            const dInput = document.getElementById('depth');
+            const hInput = document.getElementById('height');
+
+            if (wInput && dInput && hInput) {
+                let w = parseFloat(wInput.value) || 0;
+                let d = parseFloat(dInput.value) || 0;
+                let h = parseFloat(hInput.value) || 0;
+
+                if (unit === 'mm') {
+                    if (window.lastUnit === 'in') { w *= 25.4; d *= 25.4; h *= 25.4; }
+                    else if (window.lastUnit === 'ft') { w *= 304.8; d *= 304.8; h *= 304.8; }
+                } else if (unit === 'in') {
+                    if (window.lastUnit === 'mm') { w /= 25.4; d /= 25.4; h /= 25.4; }
+                    else if (window.lastUnit === 'ft') { w *= 12; d *= 12; h *= 12; }
+                } else if (unit === 'ft') {
+                    if (window.lastUnit === 'mm') { w /= 304.8; d /= 304.8; h /= 304.8; }
+                    else if (window.lastUnit === 'in') { w /= 12; d /= 12; h /= 12; }
+                }
+
+                wInput.value = Math.round(w * 10) / 10;
+                dInput.value = Math.round(d * 10) / 10;
+                hInput.value = Math.round(h * 10) / 10;
+            }
+
+            window.lastUnit = unit;
+            calculate();
+        }
+        window.lastUnit = 'mm';
+
+        // Apply Load presets
+        function applyMaterialPreset() {
+            const presetEl = document.getElementById('material_preset');
+            const cpInput = document.getElementById('specific_heat');
+            if (!presetEl || !cpInput) return;
+
+            const preset = presetEl.value;
+            const values = {
+                'steel': 0.49,
+                'stainless': 0.50,
+                'aluminum': 0.90,
+                'copper': 0.39,
+                'water': 4.18
+            };
+
+            if (preset !== 'custom') {
+                cpInput.value = values[preset];
+                cpInput.disabled = true;
+                cpInput.classList.add('bg-slate-900/60', 'text-slate-500');
+            } else {
+                cpInput.disabled = false;
+                cpInput.classList.remove('bg-slate-900/60', 'text-slate-500');
+            }
+            calculate();
+        }
+
+        // Main Calculation Engine using dynamically calibrated parameters
+        function calculate() {
+            // Read inputs safely
+            const getVal = (id, def) => {
+                const el = document.getElementById(id);
+                return el ? parseFloat(el.value) : def;
+            };
+
+            const w = getVal('width', 1000);
+            const d = getVal('depth', 1000);
+            const h = getVal('height', 1000);
+            const tempTarget = getVal('temp_target', 250);
+            const tempAmbient = getVal('temp_ambient', 30);
+            const timeTargetHr = getVal('heat_time', 1.0);
+            const loadMassKg = getVal('load_mass', 500);
+            const specificHeatCp = getVal('specific_heat', 0.49);
+            const safetyMarginPct = getVal('safety_factor', 35);
+
+            // 1. Convert to metric meters (m)
+            let wM = 0, dM = 0, hM = 0;
+            if (currentUnit === 'mm') {
+                wM = w / 1000; dM = d / 1000; hM = h / 1000;
+            } else if (currentUnit === 'in') {
+                wM = w * 0.0254; dM = d * 0.0254; hM = h * 0.0254;
+            } else if (currentUnit === 'ft') {
+                wM = w * 0.3048; dM = d * 0.3048; hM = h * 0.3048;
+            }
+
+            // Calculations
+            const volumeM3 = wM * dM * hM;
+            const volumeFt3 = volumeM3 * 35.3147;
+            const surfaceAreaM2 = 2 * (wM * dM + wM * hM + dM * hM);
+            const surfaceAreaFt2 = surfaceAreaM2 * 10.7639;
+            const tempDelta = Math.max(tempTarget - tempAmbient, 0);
+
+            // A. Base Heat Loss + Structure Heat-Up of empty Oven (Uses dynamic recalibrated coefficients!)
+            const baseHeatLossKw = surfaceAreaM2 * tempDelta * (currentHoldingU + (currentHeatupU / timeTargetHr));
+
+            // B. Thermodynamic Load Heating Absorption Power
+            const energyKJ = loadMassKg * specificHeatCp * tempDelta;
+            const energyMJ = energyKJ / 1000;
+            const energyKwh = energyKJ / 3600;
+            
+            // Power required to absorb this heat in time Target
+            const loadHeatingPowerKw = energyKJ / (timeTargetHr * 3600);
+
+            // C. Total Power
+            const subtotalPowerKw = baseHeatLossKw + loadHeatingPowerKw;
+            const designSafetyMultiplier = 1 + (safetyMarginPct / 100);
+            const totalPowerKw = subtotalPowerKw * designSafetyMultiplier;
+
+            // D. Blower Motor HP based on dynamically calibrated Least-Squares baseline
+            let blowerHP = currentBlowerIntercept + (currentBlowerSlope * volumeM3);
+            if (volumeM3 <= 0.05) blowerHP = 0.1;
+            else if (volumeM3 <= 0.3) blowerHP = 0.25;
+            else if (volumeM3 <= 0.8) blowerHP = 0.5;
+            else if (volumeM3 <= 2.2) blowerHP = 1.0;
+            else if (volumeM3 <= 4.5) blowerHP = 2.0;
+            else if (volumeM3 <= 10.0) blowerHP = 4.0;
+            else blowerHP = Math.ceil(blowerHP);
+
+            // Map standard layout definitions
+            let blowerDescription = "";
+            if (blowerHP <= 0.1) blowerDescription = "1 No. x 1/10 HP Blower Motor";
+            else if (blowerHP <= 0.25) blowerDescription = "1 No. x ¼ HP Blower Motor";
+            else if (blowerHP <= 0.5) blowerDescription = "1 No. x ½ HP Blower Motor";
+            else if (blowerHP <= 1.0) blowerDescription = "1 No. x 1 HP Blower Motor";
+            else if (blowerHP <= 1.5) blowerDescription = "1 No. x 1.5 HP Blower Motor";
+            else if (blowerHP <= 2.0) blowerDescription = "1 No. x 2 HP Blower Motor";
+            else if (blowerHP <= 4.0) blowerDescription = "2 Nos. x 2 HP Blower Motors";
+            else {
+                const nos = Math.max(1, Math.ceil(blowerHP / 3));
+                const size = Math.round((blowerHP / nos) * 10) / 10;
+                blowerDescription = `${nos} Nos. x ${size} HP Blower Motor configuration`;
+            }
+
+            // Update Desktop UI Outputs safely
+            setElementText('out-total-power', totalPowerKw.toFixed(1));
+            setElementText('out-blower-hp', blowerHP.toFixed(1));
+            setElementText('out-blower-desc', `Recommended Layout: ${blowerDescription}`);
+            
+            // Update Mobile Floating HUD Outputs safely
+            setElementText('hud-total-power', totalPowerKw.toFixed(1));
+            setElementText('hud-blower-hp', blowerHP.toFixed(1));
+            
+            setElementText('out-volume', `${volumeM3.toFixed(3)} m³`);
+            setElementText('out-volume-ft3', `${volumeFt3.toFixed(1)} ft³`);
+            setElementText('out-sa', `${surfaceAreaM2.toFixed(2)} m²`);
+            setElementText('out-sa-ft2', `${surfaceAreaFt2.toFixed(1)} ft²`);
+            
+            setElementText('out-temp-delta', `${Math.round(tempDelta)} °C`);
+            setElementText('out-charge-energy', `${energyMJ.toFixed(1)} MJ`);
+            setElementText('out-charge-kwh', `${energyKwh.toFixed(2)} kWh`);
+
+            // Percentages
+            const basePct = totalPowerKw > 0 ? (baseHeatLossKw / totalPowerKw * 100) : 50;
+            const loadPct = totalPowerKw > 0 ? (loadHeatingPowerKw / totalPowerKw * 100) : 50;
+            
+            setElementText('out-power-base-pct', `${baseHeatLossKw.toFixed(1)} kW (${basePct.toFixed(1)}%)`);
+            setElementText('out-power-load-pct', `${loadHeatingPowerKw.toFixed(1)} kW (${loadPct.toFixed(1)}%)`);
+            
+            const barBase = document.getElementById('bar-power-base');
+            if (barBase) barBase.style.width = `${basePct}%`;
+            const barLoad = document.getElementById('bar-power-load');
+            if (barLoad) barLoad.style.width = `${loadPct}%`;
+
+            // GENERATE DYNAMIC HEATING ELEMENT RECOMMANDATION safely
+            const recTitle = document.getElementById('heater-recommendation-title');
+            const recBody = document.getElementById('heater-recommendation-body');
+            const tagType = document.getElementById('heater-tag-type');
+            const tagAlloy = document.getElementById('heater-tag-alloy');
+
+            if (recTitle && recBody && tagType && tagAlloy) {
+                if (tempTarget <= 150) {
+                    recTitle.innerText = "🌀 Standard Finned Air Heaters (SS304 sheathing)";
+                    recBody.innerText = "For low temperature drying, curing & moisture expulsion up to 150°C, Standard SS304 sheathed fin heaters maximize convective heat transfer to airflow while providing unmatched cost efficiency.";
+                    tagType.innerText = "Type: Finned sheathing";
+                    tagAlloy.innerText = "Alloy: Ni-Cr 80/20";
+                } else if (tempTarget <= 350) {
+                    recTitle.innerText = "⚙️ U-Type Incoloy-825 Tubular elements";
+                    recBody.innerText = "Above 150°C, normal steel sheathing degrades and oxidizes rapidly. Using U-Type or W-Type elements sheathed in high-temp Incoloy-825 avoids scaling, sheathing failure, and guards the Magnesium Oxide dielectric insulation.";
+                    tagType.innerText = "Type: Sealed U-Tubular";
+                    tagAlloy.innerText = "Sheath: Incoloy-825";
+                } else {
+                    recTitle.innerText = "⚡ Open-Coil Kanthal-A1 Ceramic Insulated Elements";
+                    recBody.innerText = "Temperatures exceeding 350°C require open-coil Kanthal-A1 wire supported by ceramic tubes. Sealed sheath elements can leak dangerous earth currents at high temperatures as MgO insulation properties drop.";
+                    tagType.innerText = "Type: Open-Coil Radiant";
+                    tagAlloy.innerText = "Alloy: Kanthal-A1 (FeCrAl)";
+                }
+            }
+        }
+
+        // Reset inputs to standard baseline values
+        function resetCalculator() {
+            currentUnit = 'mm';
+            window.lastUnit = 'mm';
+            
+            const units = ['mm', 'in', 'ft'];
+            units.forEach(u => {
+                const btn = document.getElementById(`unit-${u}`);
+                if (btn) {
+                    if (u === 'mm') {
+                        btn.classList.add('bg-amber-500', 'text-slate-950');
+                        btn.classList.remove('text-slate-400');
+                    } else {
+                        btn.classList.remove('bg-amber-500', 'text-slate-950');
+                        btn.classList.add('text-slate-400');
+                    }
+                }
+            });
+
+            const labels = document.querySelectorAll('.active-unit-label');
+            labels.forEach(l => l.innerText = 'mm');
+            
+            setElementValue('width', "1000");
+            setElementValue('depth', "1000");
+            setElementValue('height', "1000");
+            setElementValue('temp_target', "250");
+            setElementValue('temp_ambient', "30");
+            setElementValue('heat_time', "1.0");
+            setElementValue('load_mass', "500");
+            
+            const presetEl = document.getElementById('material_preset');
+            if (presetEl) presetEl.value = "steel";
+            
+            const spHeatEl = document.getElementById('specific_heat');
+            if (spHeatEl) {
+                spHeatEl.value = "0.49";
+                spHeatEl.disabled = true;
+            }
+            setElementValue('safety_factor', "35");
+            
+            calculate();
+        }
+
+        // Render Database entries
+        function renderDatabaseTable(dataToRender = WORKING_DATABASE) {
+            const tbody = document.getElementById('db-tbody');
+            const mobileContainer = document.getElementById('db-mobile-cards');
+
+            if (tbody) tbody.innerHTML = '';
+            if (mobileContainer) mobileContainer.innerHTML = '';
+
+            dataToRender.forEach(item => {
+                // Desktop row setup
+                if (tbody) {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-800/40 border-b border-slate-800/40 transition-colors";
+                    tr.innerHTML = `
+                        <td class="p-4">
+                            <button class="px-2.5 py-1 text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-slate-950 rounded transition-colors flex items-center gap-1 btn-load-row" data-id="${item.id}">
+                                🔌 Load
+                            </button>
+                        </td>
+                        <td class="p-4 font-semibold text-slate-200">${item.name}</td>
+                        <td class="p-4 text-slate-400 font-mono">${item.wa}</td>
+                        <td class="p-4 text-center font-semibold text-slate-300">${item.vol ? item.vol.toFixed(3) : 'N/A'}</td>
+                        <td class="p-4 font-semibold text-amber-500">${item.temp}°C</td>
+                        <td class="p-4 text-slate-300 font-mono">${item.power}</td>
+                        <td class="p-4 text-slate-300 font-mono">${item.air}</td>
+                        <td class="p-4 text-slate-400">${item.heating}</td>
+                    `;
+                    tbody.appendChild(tr);
+                }
+
+                // Mobile card setup
+                if (mobileContainer) {
+                    const card = document.createElement('div');
+                    card.className = "bg-slate-900 border border-slate-800 p-4 rounded-xl space-y-3 shadow";
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start gap-2">
+                            <div>
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-500 bg-amber-500/10 px-2 py-0.5 rounded">${item.temp}°C Max</span>
+                                <h4 class="text-sm font-bold text-white mt-1.5">${item.name}</h4>
+                                <p class="text-xs text-slate-400 font-mono mt-0.5">${item.wa}</p>
+                            </div>
+                            <button class="px-3.5 py-2 text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-lg shadow-md transition-colors active:scale-95 flex items-center gap-1 btn-load-row" data-id="${item.id}">
+                                🔌 Load
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 text-[11px] bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/50 font-mono">
+                            <div><span class="text-slate-500 block">Volume</span><span class="font-semibold text-slate-200">${item.vol ? item.vol.toFixed(3) : 'N/A'} m³</span></div>
+                            <div><span class="text-slate-500 block">Power</span><span class="font-semibold text-slate-200">${item.power}</span></div>
+                            <div class="col-span-2"><span class="text-slate-500 block">Air circulation</span><span class="font-semibold text-slate-200">${item.air}</span></div>
+                        </div>
+                        <p class="text-[10px] text-slate-500 italic">Heater: ${item.heating}</p>
+                    `;
+                    mobileContainer.appendChild(card);
+                }
+            });
+
+            // Re-bind dynamically rendered load button clicks
+            document.querySelectorAll('.btn-load-row').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.currentTarget.getAttribute('data-id');
+                    loadFromDatabase(id);
+                });
+            });
+
+            setElementText('db-count-badge', `${dataToRender.length} Records found`);
+        }
+
+        // Filter Database rows dynamically
+        function filterDatabase() {
+            const queryEl = document.getElementById('db-search');
+            const tempEl = document.getElementById('db-temp-filter');
+            if (!queryEl || !tempEl) return;
+
+            const query = queryEl.value.toLowerCase();
+            const tempFilter = tempEl.value;
+
+            const filtered = WORKING_DATABASE.filter(item => {
+                const matchesSearch = item.name.toLowerCase().includes(query) || 
+                                      item.wa.toLowerCase().includes(query) || 
+                                      item.power.toLowerCase().includes(query) ||
+                                      item.air.toLowerCase().includes(query);
+
+                let matchesTemp = true;
+                if (tempFilter === 'low') matchesTemp = item.temp <= 100;
+                else if (tempFilter === 'mid') matchesTemp = item.temp > 100 && item.temp <= 250;
+                else if (tempFilter === 'high') matchesTemp = item.temp > 250;
+
+                return matchesSearch && matchesTemp;
+            });
+
+            renderDatabaseTable(filtered);
+        }
+
+        // Auto-load dimension from Database entry to calculate
+        function loadFromDatabase(id) {
+            // Find by string ID or numeric ID
+            const item = WORKING_DATABASE.find(x => String(x.id) === String(id));
+            if (!item) return;
+
+            const waStr = item.wa.toLowerCase();
+            const parts = waStr.split('x');
+
+            let widthVal = 1000;
+            let depthVal = 1000;
+            let heightVal = 1000;
+            let unitToSet = 'mm';
+
+            if (waStr.includes('ft') || waStr.includes('’') || waStr.includes("'")) {
+                unitToSet = 'ft';
+            } else if (waStr.includes('in') || waStr.includes('”') || waStr.includes('"')) {
+                unitToSet = 'in';
+            } else if (waStr.includes('mm')) {
+                unitToSet = 'mm';
+            }
+
+            if (parts.length === 3) {
+                const wMatch = parts[0].match(/[\d\.]+/);
+                const dMatch = parts[1].match(/[\d\.]+/);
+                const hMatch = parts[2].match(/[\d\.]+/);
+
+                if (wMatch) widthVal = parseFloat(wMatch[0]);
+                if (dMatch) depthVal = parseFloat(dMatch[0]);
+                if (hMatch) heightVal = parseFloat(hMatch[0]);
+            }
+
+            setElementValue('width', widthVal);
+            setElementValue('depth', depthVal);
+            setElementValue('height', heightVal);
+            
+            currentUnit = unitToSet;
+            window.lastUnit = unitToSet;
+            
+            const units = ['mm', 'in', 'ft'];
+            units.forEach(u => {
+                const btn = document.getElementById(`unit-${u}`);
+                if (btn) {
+                    if (u === unitToSet) {
+                        btn.classList.add('bg-amber-500', 'text-slate-950');
+                        btn.classList.remove('text-slate-400');
+                    } else {
+                        btn.classList.remove('bg-amber-500', 'text-slate-950');
+                        btn.classList.add('text-slate-400');
+                    }
+                }
+            });
+            const labels = document.querySelectorAll('.active-unit-label');
+            labels.forEach(l => l.innerText = unitToSet);
+
+            setElementValue('temp_target', item.temp);
+            
+            switchTab('calculator');
+            calculate();
+
+            const notif = document.createElement('div');
+            notif.className = "fixed bottom-5 right-5 bg-emerald-600 text-white font-medium text-xs px-4 py-2.5 rounded-lg shadow-xl border border-emerald-500 animate-bounce z-50";
+            notif.innerHTML = `Loaded "${item.name}" profile details successfully!`;
+            document.body.appendChild(notif);
+            setTimeout(() => notif.remove(), 3000);
+        }
+
+        // Export system to global window object so inline event handlers work seamlessly with script modules
+        window.switchTab = switchTab;
+        window.setUnit = setUnit;
+        window.applyMaterialPreset = applyMaterialPreset;
+        window.calculate = calculate;
+        window.resetCalculator = resetCalculator;
+        window.filterDatabase = filterDatabase;
+        window.loadFromDatabase = loadFromDatabase;
+        window.addMachineToDatabase = addMachineToDatabase;
+        window.scrollToResults = scrollToResults;
+
+        // Fully-guarded startup block to manage any asynchronous DOM compilation inside iFrame wrappers
+        function startAppOnDomReady() {
+            initializeSystem();
+            window.addEventListener('scroll', handleHudVisibility);
+        }
+
+        if (document.readyState === 'loading') {
+            window.addEventListener('DOMContentLoaded', startAppOnDomReady);
+        } else {
+            startAppOnDomReady();
+        }
+
+    </script>
+</body>
+</html>
